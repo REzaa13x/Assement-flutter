@@ -11,12 +11,25 @@ import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter/services.dart';
 
 void main() {
+  const firstReason = 'Saya ingin membantu masyarakat yang membutuhkan.';
+  const secondReason = 'Saya ingin mendapatkan pengalaman menjadi relawan.';
+  const otherReason = 'Lainnya.';
+  const customReason = 'Saya ingin membantu program literasi.';
+  const details = 'Saya pernah mendampingi kegiatan membaca bersama anak-anak.';
+
   setUp(() => SharedPreferences.setMockInitialValues({
         'auth_token': 'test-token',
         'user_data': '{"id":42,"name":"Pendaftar","email":"test@example.test"}'
       }));
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> selectReason(WidgetTester tester, String reason) async {
+    final option = find.widgetWithText(CheckboxListTile, reason);
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open(WidgetTester tester, {bool fillReasons = true}) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -44,9 +57,15 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.ensureVisible(fields.first);
     await tester.enterText(fields.first, 'Jalan Pendidikan Bandung');
-    await tester.ensureVisible(fields.last);
-    await tester.enterText(
-        fields.last, 'Saya ingin membantu kegiatan sosial masyarakat.');
+    if (fillReasons) {
+      await selectReason(tester, firstReason);
+      await selectReason(tester, secondReason);
+      await selectReason(tester, otherReason);
+      await tester.ensureVisible(fields.at(1));
+      await tester.enterText(fields.at(1), customReason);
+      await tester.ensureVisible(fields.last);
+      await tester.enterText(fields.last, details);
+    }
     await tester.ensureVisible(find.text('Klik untuk upload file PDF'));
     await tester.tap(find.text('Klik untuk upload file PDF'));
     await tester.pumpAndSettle();
@@ -87,6 +106,11 @@ void main() {
                 'name="posisi_dilamar"',
                 'Lapangan',
                 'name="alasan_bergabung"',
+                firstReason,
+                secondReason,
+                otherReason,
+                customReason,
+                details,
                 'filename="resume.pdf"',
                 'application/pdf',
                 '%PDF-1.4'
@@ -97,6 +121,46 @@ void main() {
             }));
   });
 
+  testWidgets(
+      'requires a selection and custom text only when Lainnya is selected',
+      (tester) async {
+    var submissions = 0;
+    final submit = find.text('Kirim Pendaftaran');
+    await http.runWithClient(() async {
+      await open(tester, fillReasons: false);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih minimal satu alasan bergabung.'), findsOneWidget);
+
+      await selectReason(tester, otherReason);
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Tuliskan alasan lainnya.'), findsOneWidget);
+      expect(submissions, 0);
+
+      final customField = find.byType(TextFormField).at(1);
+      await tester.ensureVisible(customField);
+      await tester.enterText(customField, customReason);
+      await selectReason(tester, otherReason);
+      expect(find.text('Alasan lainnya'), findsNothing);
+      await selectReason(tester, firstReason);
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(submissions, 1);
+      expect(find.text('Pendaftaran Berhasil!'), findsOneWidget);
+    },
+        () => MockClient((request) async {
+              submissions++;
+              final body = latin1.decode(request.bodyBytes);
+              expect(body, contains(firstReason));
+              expect(body, isNot(contains(customReason)));
+              expect(body, isNot(contains('Penjelasan tambahan')));
+              return http.Response('{}', 201);
+            }));
+  });
+
   testWidgets('expired session opens login and back preserves registration',
       (tester) async {
     await http.runWithClient(() async {
@@ -104,13 +168,20 @@ void main() {
       await tester.tap(find.text('Kirim Pendaftaran'));
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
-      expect(await SharedPreferences.getInstance().then((p) => p.getString('auth_token')), isNull);
+      expect(
+          await SharedPreferences.getInstance()
+              .then((p) => p.getString('auth_token')),
+          isNull);
       Navigator.of(tester.element(find.byType(LoginPage))).pop();
       await tester.pumpAndSettle();
       expect(find.text('resume.pdf'), findsOneWidget);
       expect(find.text('Jalan Pendidikan Bandung'), findsOneWidget);
-      expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed, isNotNull);
-    }, () => MockClient((_) async => http.Response('{"message":"Unauthenticated."}', 401)));
+      expect(
+          tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+          isNotNull);
+    },
+        () => MockClient(
+            (_) async => http.Response('{"message":"Unauthenticated."}', 401)));
   });
 
   testWidgets('API validation error preserves form and permits retry',

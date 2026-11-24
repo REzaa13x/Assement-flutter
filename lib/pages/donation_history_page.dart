@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/donation_transaction.dart';
 import '../repositories/donation_repository.dart';
 import '../services/local_donation_service.dart'; // Import local donation service
+import 'donation_transaction_detail_page.dart';
 
 class DonationHistoryPage extends StatefulWidget {
   const DonationHistoryPage({Key? key}) : super(key: key);
@@ -327,6 +328,20 @@ class _DonationHistoryPageState extends State<DonationHistoryPage> {
                 ),
               ],
             ),
+            if (transaction.orderId.isNotEmpty)
+              TextButton(
+                onPressed: () async {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => DonationTransactionDetailPage(
+                        orderId: transaction.orderId,
+                      ),
+                    ),
+                  );
+                  if (mounted) await _fetchDonationHistory();
+                },
+                child: const Text('Lihat Detail Donasi'),
+              ),
           ],
         ),
       ),

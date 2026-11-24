@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/donation_transaction.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import 'donation_proof_page.dart';
 
 const Color _kPrimaryColor = Color(0xFF2972FF);
 const Color _kBackgroundColor = Color(0xFFF5F7FA);
@@ -30,6 +31,7 @@ class _DonationTransactionDetailPageState
   bool _hasError = false;
   String _errorMessage = '';
   DonationTransaction? _transaction;
+  String? _campaignTitle;
 
   @override
   void initState() {
@@ -60,8 +62,11 @@ class _DonationTransactionDetailPageState
         final data = decoded['data'];
 
         if (data is Map<String, dynamic>) {
+          if (!mounted) return;
+          final transaction = DonationTransaction.fromJson(data);
           setState(() {
-            _transaction = DonationTransaction.fromJson(data);
+            _transaction = transaction;
+            _campaignTitle = transaction.campaign?.title;
             _isLoading = false;
           });
           return;
@@ -83,6 +88,19 @@ class _DonationTransactionDetailPageState
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
+  }
+
+  Future<void> _openProofPage(DonationTransaction transaction) async {
+    final updated = await Navigator.of(context).push<DonationTransaction>(
+      MaterialPageRoute(
+        builder: (_) => DonationProofPage(orderId: transaction.orderId),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() => _transaction = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Bukti donasi berhasil dikirim.')),
+    );
   }
 
   Map<String, dynamic> _decode(String body) {
@@ -160,6 +178,10 @@ class _DonationTransactionDetailPageState
     if (transaction == null) {
       return const Center(child: Text('Data donasi tidak tersedia'));
     }
+    final hasProof = transaction.proofOfTransferPath?.isNotEmpty ?? false;
+    final status = transaction.status.toUpperCase();
+    final canUpload = !hasProof &&
+        (status == 'AWAITING_TRANSFER' || status == 'PENDING_VERIFICATION');
 
     return RefreshIndicator(
       color: _kPrimaryColor,
@@ -226,7 +248,7 @@ class _DonationTransactionDetailPageState
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  transaction.campaign?.title ?? 'Donasi Umum',
+                  transaction.campaign?.title ?? _campaignTitle ?? 'Donasi Umum',
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.grey[700],
@@ -277,6 +299,8 @@ class _DonationTransactionDetailPageState
                 if (transaction.bankAccountNumber != null &&
                     transaction.bankAccountNumber!.isNotEmpty)
                   _infoRow('No. Rekening', transaction.bankAccountNumber!),
+                if (transaction.bankAccountName?.isNotEmpty ?? false)
+                  _infoRow('Nama Pemilik Rekening', transaction.bankAccountName!),
                 if (transaction.transferDeadline != null)
                   _infoRow(
                     'Batas Transfer',
@@ -293,6 +317,18 @@ class _DonationTransactionDetailPageState
           ),
 
           const SizedBox(height: 20),
+
+          if (canUpload) ...[
+            FilledButton.icon(
+              onPressed: () => _openProofPage(transaction),
+              icon: const Icon(Icons.upload_file),
+              label: const Text('Unggah Bukti Donasi'),
+            ),
+            const SizedBox(height: 12),
+          ] else if (hasProof) ...[
+            const Text('Bukti donasi sudah diunggah.'),
+            const SizedBox(height: 12),
+          ],
 
           ElevatedButton(
             onPressed: () =>

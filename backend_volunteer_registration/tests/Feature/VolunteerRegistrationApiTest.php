@@ -37,7 +37,9 @@ class VolunteerRegistrationApiTest extends TestCase
     private function payload(): array
     {
         return ['volunteer_campaign_id'=>1, 'alamat'=>'Jalan Pendidikan Bandung', 'posisi_dilamar'=>'Lapangan',
-            'alasan_bergabung'=>'Saya ingin membantu kegiatan sosial masyarakat.',
+            'alasan_bergabung'=>"Alasan bergabung:\n- Saya ingin membantu masyarakat yang membutuhkan.\n"
+                . "- Saya ingin mendapatkan pengalaman menjadi relawan.\n- Lainnya. Saya ingin membantu program literasi.\n"
+                . "\nPenjelasan tambahan:\nSaya pernah mendampingi kegiatan membaca bersama anak-anak.",
             'cv'=>UploadedFile::fake()->createWithContent('resume.pdf', "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF")];
     }
 

@@ -35,6 +35,7 @@ class _CampaignLocationPickerPageState
   bool _searching = false;
   bool _locating = false;
   bool _resolving = false;
+  bool _addressUnavailable = false;
   bool _tileError = false;
   String? _error;
   int _tileRevision = 0;
@@ -102,6 +103,7 @@ class _CampaignLocationPickerPageState
       _candidate = result;
       _point = LatLng(result.latitude, result.longitude);
       _resolving = false;
+      _addressUnavailable = false;
       _results = [];
       _error = null;
     });
@@ -122,6 +124,7 @@ class _CampaignLocationPickerPageState
       _point = point;
       _candidate = null;
       _resolving = true;
+      _addressUnavailable = false;
       _error = null;
       _results = [];
     });
@@ -134,14 +137,87 @@ class _CampaignLocationPickerPageState
     try {
       final location = await _service.reverse(point);
       if (!mounted || version != _version) return;
-      setState(() => _candidate = location);
+      if (location.address.trim().isEmpty) {
+        throw Exception('Alamat titik ini tidak ditemukan.');
+      }
+      setState(() {
+        _addressUnavailable = false;
+        _candidate = CampaignLocation(
+          latitude: point.latitude,
+          longitude: point.longitude,
+          address: location.address,
+          district: location.district,
+          city: location.city,
+          province: location.province,
+          postalCode: location.postalCode,
+        );
+      });
     } catch (error) {
       if (mounted && version == _version) {
-        setState(() => _error = _message(error));
+        setState(() {
+          _addressUnavailable = true;
+          _error = '${_message(error)} Anda dapat memasukkan alamat manual.';
+        });
       }
     } finally {
       if (mounted && version == _version) setState(() => _resolving = false);
     }
+  }
+
+  Future<void> _enterAddress() async {
+    final point = _point;
+    if (point == null) return;
+    final version = _version;
+    final formKey = GlobalKey<FormState>();
+    var address = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: const Text('Masukkan Alamat Lokasi'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 255,
+            decoration: const InputDecoration(
+              labelText: 'Alamat sesuai titik di peta',
+            ),
+            validator: (value) => (value ?? '').trim().isEmpty
+                ? 'Masukkan alamat lokasi bantuan.'
+                : null,
+            onSaved: (value) => address = value!.trim(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              final form = formKey.currentState!;
+              if (!form.validate()) return;
+              form.save();
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Simpan Alamat'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || version != _version) return;
+    setState(() {
+      _candidate = CampaignLocation(
+        latitude: point.latitude,
+        longitude: point.longitude,
+        address: address,
+      );
+      _addressUnavailable = false;
+      _error = null;
+    });
   }
 
   Future<void> _useMyLocation() async {
@@ -158,7 +234,9 @@ class _CampaignLocationPickerPageState
       _choosePoint(point);
       _controller.move(point, 16);
     } catch (error) {
-      if (mounted) setState(() => _error = _message(error));
+      if (mounted && selectionVersion == _version) {
+        setState(() => _error = _message(error));
+      }
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -328,7 +406,9 @@ class _CampaignLocationPickerPageState
                                         else
                                           Text(
                                               _candidate?.address ??
-                                                  'Ketuk atau geser peta untuk memilih titik. Lokasi belum dipilih.',
+                                                  (_point == null
+                                                      ? 'Ketuk atau geser peta untuk memilih titik.'
+                                                      : 'Titik dipilih. Alamat diperlukan.'),
                                               maxLines: 4,
                                               overflow: TextOverflow.ellipsis),
                                         if (_candidate != null) ...[
@@ -363,9 +443,8 @@ class _CampaignLocationPickerPageState
                                               child: Text(_error!,
                                                   style: const TextStyle(
                                                       color: Colors.red))),
-                                        if (_point != null &&
-                                            !_resolving &&
-                                            _candidate == null)
+                                        if (_addressUnavailable &&
+                                            !_resolving) ...[
                                           TextButton(
                                               onPressed: () {
                                                 setState(() {
@@ -376,6 +455,13 @@ class _CampaignLocationPickerPageState
                                               },
                                               child: const Text(
                                                   'Coba muat alamat lagi')),
+                                          TextButton(
+                                              onPressed: _locating
+                                                  ? null
+                                                  : _enterAddress,
+                                              child: const Text(
+                                                  'Isi Alamat Manual')),
+                                        ],
                                         if (_tileError)
                                           TextButton(
                                               onPressed: () => setState(() {

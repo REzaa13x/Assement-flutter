@@ -88,6 +88,11 @@ class VolunteerApplicationController extends Controller
         }
 
         $cvPath = $request->file('cv')->store('cv-uploads', 'public');
+        if ($cvPath === false) {
+            return response()->json([
+                'message' => 'CV belum berhasil disimpan. Silakan coba lagi.',
+            ], 503);
+        }
         try {
             $application = VolunteerApplication::create([
             'user_id' => $user->id,

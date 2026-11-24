@@ -34,6 +34,19 @@ class _VolunteerRegistrationFormPageState
 
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _motivationController = TextEditingController();
+  final _otherReasonController = TextEditingController();
+  final _selectedReasons = <String>{};
+  static const _otherReason = 'Lainnya.';
+  static const _reasonOptions = [
+    'Saya ingin membantu masyarakat yang membutuhkan.',
+    'Saya ingin berkontribusi dalam kegiatan sosial dan kemanusiaan.',
+    'Saya ingin mendapatkan pengalaman menjadi relawan.',
+    'Saya ingin mengembangkan kemampuan dan keterampilan diri.',
+    'Saya ingin menambah relasi dan bertemu orang-orang baru.',
+    'Saya ingin mengisi waktu luang dengan kegiatan positif.',
+    'Saya memiliki kepedulian terhadap isu sosial tertentu.',
+    _otherReason,
+  ];
 
   String? _selectedPosition;
   PlatformFile? _selectedCvFile;
@@ -99,6 +112,7 @@ class _VolunteerRegistrationFormPageState
   void dispose() {
     _addressController.dispose();
     _motivationController.dispose();
+    _otherReasonController.dispose();
     super.dispose();
   }
 
@@ -160,7 +174,7 @@ class _VolunteerRegistrationFormPageState
         final FilePickerResult? result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: ['pdf'],
-          withData: true,
+          withData: false,
           withReadStream: true,
         );
 
@@ -244,6 +258,17 @@ class _VolunteerRegistrationFormPageState
       return;
     }
 
+    final furtherDetails = _motivationController.text.trim();
+    final alasanBergabung = [
+      'Alasan bergabung:',
+      for (final reason in _reasonOptions)
+        if (_selectedReasons.contains(reason))
+          reason == _otherReason
+              ? '- $reason ${_otherReasonController.text.trim()}'
+              : '- $reason',
+      if (furtherDetails.isNotEmpty) '\nPenjelasan tambahan:\n$furtherDetails',
+    ].join('\n');
+
     setState(() {
       _isSubmitting = true;
     });
@@ -282,7 +307,7 @@ class _VolunteerRegistrationFormPageState
         volunteerCampaignId: _volunteerCampaignId!,
         posisiDilamar: _selectedPosition!,
         alamat: _addressController.text.trim(),
-        alasanBergabung: _motivationController.text.trim(),
+        alasanBergabung: alasanBergabung,
         cvFile: multipartFile,
         token: token,
       );
@@ -344,6 +369,9 @@ class _VolunteerRegistrationFormPageState
           _showErrorSnackBar(
               'Login berhasil. Silakan kirim kembali pendaftaran Anda.');
         }
+      } else if (response.statusCode == 413) {
+        _showErrorSnackBar(
+            'Server menolak ukuran unggahan. Coba gunakan PDF yang lebih kecil.');
       } else {
         // Tampilkan pesan kesalahan dari backend
         String errorMessage =
@@ -379,10 +407,45 @@ class _VolunteerRegistrationFormPageState
     }
   }
 
+  Widget _buildReasonTextField({
+    required TextEditingController controller,
+    required String label,
+    bool required = false,
+  }) {
+    return TextFormField(
+      controller: controller,
+      enabled: !_isSubmitting && !_submitted,
+      minLines: 2,
+      maxLines: 5,
+      style: const TextStyle(
+          fontSize: 14, fontWeight: FontWeight.w500, color: kTextPrimary),
+      decoration: InputDecoration(
+        label: Text(label, maxLines: 2),
+        alignLabelWithHint: true,
+        helperText: required ? null : 'Opsional',
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.all(16),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: kPrimaryColor, width: 1.5),
+        ),
+      ),
+      validator: required
+          ? (value) =>
+              (value ?? '').trim().isEmpty ? 'Tuliskan alasan lainnya.' : null
+          : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final normalizedImageUrl = _normalizeImageUrl(_campaignImageUrl);
-    final motivationLength = _motivationController.text.trim().length;
 
     return Scaffold(
       backgroundColor: kBackgroundColor,
@@ -421,7 +484,7 @@ class _VolunteerRegistrationFormPageState
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
+                        color: Colors.black.withValues(alpha: 0.04),
                         blurRadius: 15,
                         offset: const Offset(0, 5),
                       ),
@@ -685,71 +748,74 @@ class _VolunteerRegistrationFormPageState
                 // C. Mengapa Anda ingin bergabung? *
                 _buildFieldLabel('Mengapa Anda ingin bergabung?'),
                 const SizedBox(height: 8),
-                TextFormField(
-                  controller: _motivationController,
-                  maxLines: 5,
-                  onChanged: (text) => setState(() {}),
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: kTextPrimary),
-                  decoration: InputDecoration(
-                    hintText:
-                        'Ceritakan motivasi dan pengalaman relevan Anda...',
-                    hintStyle:
-                        const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.all(16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          const BorderSide(color: kPrimaryColor, width: 1.5),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          const BorderSide(color: Colors.redAccent, width: 1.5),
-                    ),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Alasan bergabung wajib diisi';
-                    }
-                    if (value.trim().length < 20) {
-                      return 'Jawaban belum mencapai minimal 20 karakter (${value.trim().length}/20)';
-                    }
-                    return null;
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 12,
+                FormField<Set<String>>(
+                  initialValue: const <String>{},
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Pilih minimal satu alasan bergabung.'
+                      : null,
+                  builder: (field) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Minimal 20 karakter.',
-                        style:
-                            TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                      ),
-                      Text(
-                        '$motivationLength karakter',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: motivationLength >= 20
-                              ? Colors.green[600]
-                              : const Color(0xFF94A3B8),
+                      for (final reason in _reasonOptions)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: CheckboxListTile(
+                            value: _selectedReasons.contains(reason),
+                            selected: _selectedReasons.contains(reason),
+                            activeColor: kPrimaryColor,
+                            selectedTileColor:
+                                kPrimaryColor.withValues(alpha: 0.08),
+                            tileColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: _selectedReasons.contains(reason)
+                                    ? kPrimaryColor
+                                    : Colors.grey.shade300,
+                              ),
+                            ),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(reason,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: kTextPrimary,
+                                )),
+                            onChanged: _isSubmitting || _submitted
+                                ? null
+                                : (checked) {
+                                    if (checked == true) {
+                                      _selectedReasons.add(reason);
+                                    } else {
+                                      _selectedReasons.remove(reason);
+                                    }
+                                    field.didChange(
+                                        Set<String>.of(_selectedReasons));
+                                  },
+                          ),
                         ),
+                      if (field.hasError)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, bottom: 8),
+                          child: Text(field.errorText!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 12,
+                              )),
+                        ),
+                      if (_selectedReasons.contains(_otherReason)) ...[
+                        _buildReasonTextField(
+                          controller: _otherReasonController,
+                          label: 'Alasan lainnya',
+                          required: true,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      _buildReasonTextField(
+                        controller: _motivationController,
+                        label:
+                            'Ceritakan lebih lanjut alasan Anda ingin bergabung',
                       ),
                     ],
                   ),
@@ -898,7 +964,8 @@ class _VolunteerRegistrationFormPageState
                         : _submitForm,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: kPrimaryColor,
-                      disabledBackgroundColor: kPrimaryColor.withValues(alpha: 0.6),
+                      disabledBackgroundColor:
+                          kPrimaryColor.withValues(alpha: 0.6),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

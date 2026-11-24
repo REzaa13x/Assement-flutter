@@ -1,8 +1,28 @@
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import '../models/donation_transaction.dart';
 import 'api_service.dart';
 
 class PaymentService {
+  static Future<DonationTransaction> uploadDonationProof({
+    required String orderId,
+    required http.MultipartFile proof,
+    required String token,
+  }) async {
+    final response = await ApiService.postMultipart(
+      'v1/donations/${Uri.encodeComponent(orderId)}/proof',
+      fields: const {},
+      file: proof,
+      token: token,
+    );
+    final body = jsonDecode(response.body);
+    if (response.statusCode != 200) {
+      final message = body is Map ? body['message'] : null;
+      throw Exception(message ?? 'Gagal mengunggah bukti donasi');
+    }
+    return DonationTransaction.fromJson(body['data']);
+  }
+
   static Future<DonationTransaction> createDonationPayment({
     required int campaignId,
     required double amount,

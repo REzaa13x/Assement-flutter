@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/campaign_location.dart';
@@ -55,6 +57,29 @@ class CampaignLocationService {
   }
 
   Future<LatLng> currentPosition() async {
+    if (!kIsWeb) await _ensureDevicePermission();
+    try {
+      // On the web this call also prompts for permission when needed.
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      return LatLng(position.latitude, position.longitude);
+    } on PermissionDeniedException {
+      throw Exception(
+          'Izinkan akses lokasi di pengaturan perangkat atau browser, lalu coba lagi.');
+    } on TimeoutException {
+      throw Exception(
+          'Lokasi perangkat belum ditemukan. Coba lagi atau pilih titik di peta.');
+    } on PositionUpdateException {
+      throw Exception(
+          'Lokasi perangkat tidak tersedia. Coba lagi atau pilih titik di peta.');
+    }
+  }
+
+  Future<void> _ensureDevicePermission() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw Exception('Aktifkan layanan lokasi/GPS perangkat terlebih dahulu.');
     }
@@ -70,11 +95,5 @@ class CampaignLocationService {
       throw Exception(
           'Izin lokasi belum diberikan. Anda tetap dapat mencari alamat atau memilih titik di peta.');
     }
-    final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.high,
-      timeLimit: Duration(seconds: 20),
-    ));
-    return LatLng(position.latitude, position.longitude);
   }
 }

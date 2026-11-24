@@ -17,6 +17,7 @@ class MemoryCampaignTiles extends TileProvider {
 class FakeCampaignLocationService extends CampaignLocationService {
   LatLng? reversed;
   bool denyGps = false;
+  bool failReverse = false;
   @override
   Future<List<CampaignLocation>> search(String query) async => const [
         CampaignLocation(
@@ -30,6 +31,7 @@ class FakeCampaignLocationService extends CampaignLocationService {
   @override
   Future<CampaignLocation> reverse(LatLng point) async {
     reversed = point;
+    if (failReverse) throw Exception('Layanan alamat tidak tersedia.');
     return CampaignLocation(
         latitude: point.latitude,
         longitude: point.longitude,
@@ -147,6 +149,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected?.latitude, service.reversed?.latitude);
     expect(selected?.longitude, service.reversed?.longitude);
+  });
+
+  testWidgets(
+      'GPS coordinates can be confirmed with an address when lookup fails',
+      (tester) async {
+    CampaignLocation? selected;
+    final service = FakeCampaignLocationService()..failReverse = true;
+    await showPicker(tester, service, (location) => selected = location);
+    await tester.tap(find.text('Gunakan Lokasi Saya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull);
+    await tester.tap(find.text('Isi Alamat Manual'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byType(TextFormField), '  Jalan Pendidikan, Bandung  ');
+    await tester.tap(find.text('Simpan Alamat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih Lokasi Ini'));
+    await tester.pumpAndSettle();
+    expect(selected?.address, 'Jalan Pendidikan, Bandung');
+    expect(selected?.latitude, -6.9123456);
+    expect(selected?.longitude, 107.6123456);
   });
 
   testWidgets(

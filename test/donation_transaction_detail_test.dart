@@ -1,7 +1,8 @@
 // Test halaman detail transaksi donasi (tujuan notifikasi status donasi).
 //
 // Jalankan dengan: flutter test test/donation_transaction_detail_test.dart
-// (server Laravel lokal harus berjalan di http://127.0.0.1:8000)
+// Tes dengan sesi aktif memerlukan DONGIV_TEST_EMAIL dan DONGIV_TEST_PASSWORD.
+// Gunakan API_BASE_URL jika menguji server Laravel lokal.
 
 import 'dart:convert';
 import 'dart:io';
@@ -17,6 +18,9 @@ import 'package:flutter_application_1/services/auth_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  final email = Platform.environment['DONGIV_TEST_EMAIL'] ?? '';
+  final password = Platform.environment['DONGIV_TEST_PASSWORD'] ?? '';
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -44,15 +48,16 @@ void main() {
     // Login + ambil order id sungguhan (di luar zone async buatan)
     final dynamic loggedIn = await tester.runAsync(() async {
       final response = await AuthRepository.login(
-        email: 'saski@gmail.com',
-        password: '12345678',
+        email: email,
+        password: password,
       );
       if (!response.success) return false;
 
       await AuthService.saveToken(response.token!);
       try {
         // Ambil order id langsung dari API (parsing sederhana)
-        final res = await ApiService.get('v1/my-donations', token: response.token);
+        final res =
+            await ApiService.get('v1/my-donations', token: response.token);
         if (res.statusCode == 200) {
           final body = jsonDecode(res.body);
           final items = body is Map ? (body['data']?['data'] ?? []) : [];
@@ -67,7 +72,7 @@ void main() {
     });
 
     expect(loggedIn, isTrue,
-        reason: 'Login ke server lokal harus berhasil. Pastikan `php artisan serve` berjalan.');
+        reason: 'Login akun uji ke API yang dikonfigurasi harus berhasil.');
 
     await tester.runAsync(() async {
       await tester.pumpWidget(
@@ -102,5 +107,7 @@ void main() {
     } else {
       expect(find.text('Gagal memuat detail donasi'), findsOneWidget);
     }
-  }, timeout: const Timeout(Duration(seconds: 60)));
+  },
+      skip: email.isEmpty || password.isEmpty,
+      timeout: const Timeout(Duration(seconds: 60)));
 }

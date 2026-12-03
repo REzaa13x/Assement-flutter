@@ -61,6 +61,19 @@ flutter pub get
 flutter run
 ```
 
+## API DonGiv
+
+Build biasa (`flutter run` atau `flutter build apk`) memakai
+`https://dongiv.kolab.top/api`. Masuk dengan email dan password akun website;
+Flutter memakai endpoint JSON `/api/v1/login`, bukan halaman HTML `/login`.
+Di VS Code, pilih **DonGiv - API Produksi** (bukan konfigurasi localhost).
+Gunakan `--dart-define=API_BASE_URL=...` hanya bila sengaja menguji backend lain.
+Contoh untuk emulator Android: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api`.
+
+Tes login dengan akun uji sungguhan bersifat opsional. Atur environment
+`DONGIV_TEST_EMAIL` dan `DONGIV_TEST_PASSWORD` di mesin pengujian dan jalankan
+`flutter test test/login_flow_test.dart`. Jangan commit kredensial uji.
+
 ## Dependencies
 
 This project uses only the default Flutter dependencies:
@@ -88,7 +101,6 @@ All screens are connected with proper navigation:
 
 ## Notes
 
-- This is a UI-only implementation (no backend integration)
 - All form submissions show appropriate feedback
 - Dummy data is used throughout the application
 - Image URLs are from Unsplash and are safe to use

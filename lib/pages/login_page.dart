@@ -67,15 +67,7 @@ class _LoginPageState extends State<LoginPage> {
         final rawMessage = response.message ?? '';
         String errorMessage;
 
-        // Cek apakah error berasal dari masalah jaringan
-        if (rawMessage.contains('Failed to fetch') ||
-            rawMessage.contains('SocketException') ||
-            rawMessage.contains('Connection refused') ||
-            rawMessage.contains('refused the network connection') ||
-            rawMessage.contains('Error logging in')) {
-          errorMessage =
-              'Tidak dapat terhubung ke server. Pastikan server Laravel sudah berjalan (php artisan serve).';
-        } else if (response.errors != null && response.errors!.isNotEmpty) {
+        if (response.errors != null && response.errors!.isNotEmpty) {
           final firstError = response.errors!.values.first;
           errorMessage = firstError is List
               ? firstError.join(', ')
@@ -94,26 +86,11 @@ class _LoginPageState extends State<LoginPage> {
           ),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      final String errorMsg = e.toString();
-      String userFriendlyMsg;
-
-      if (errorMsg.contains('Failed to fetch') ||
-          errorMsg.contains('SocketException') ||
-          errorMsg.contains('Connection refused') ||
-          errorMsg.contains('refused the network connection') ||
-          errorMsg.contains('ClientException')) {
-        userFriendlyMsg = 'Tidak dapat terhubung ke server.\n'
-            'Pastikan server Laravel sudah berjalan:\n'
-            '  php artisan serve';
-      } else {
-        userFriendlyMsg = 'Terjadi kesalahan: $errorMsg';
-      }
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(userFriendlyMsg),
+        const SnackBar(
+          content: Text('Login tidak dapat diselesaikan. Coba lagi.'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),

@@ -1,8 +1,8 @@
 class AppConfig {
-  // flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+  // Override API_BASE_URL only when testing against a development server.
   static const String apiUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000/api',
+    defaultValue: 'https://dongiv.kolab.top/api',
   );
 
   /// Resolve backend links using the configured API server, including emulator

@@ -1,7 +1,8 @@
 // Test halaman riwayat notifikasi DonGiv.
 //
 // Jalankan dengan: flutter test test/notifications_page_test.dart
-// (server Laravel lokal harus berjalan di http://127.0.0.1:8000)
+// Tes dengan sesi aktif memerlukan DONGIV_TEST_EMAIL dan DONGIV_TEST_PASSWORD.
+// Gunakan API_BASE_URL jika menguji server Laravel lokal.
 //
 // Catatan: request HTTP nyata dijalankan lewat tester.runAsync() karena
 // testWidgets berjalan di zone async buatan yang membuat socket menggantung.
@@ -18,6 +19,9 @@ import 'package:flutter_application_1/services/auth_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  final email = Platform.environment['DONGIV_TEST_EMAIL'] ?? '';
+  final password = Platform.environment['DONGIV_TEST_PASSWORD'] ?? '';
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -37,13 +41,14 @@ void main() {
     expect(find.text('Coba Lagi'), findsOneWidget);
   });
 
-  testWidgets('dengan sesi login, halaman menampilkan daftar atau keadaan kosong',
+  testWidgets(
+      'dengan sesi login, halaman menampilkan daftar atau keadaan kosong',
       (WidgetTester tester) async {
     // 1. Login sungguhan (di luar zone async buatan)
     final dynamic loginResult = await tester.runAsync(() async {
       final response = await AuthRepository.login(
-        email: 'saski@gmail.com',
-        password: '12345678',
+        email: email,
+        password: password,
       );
       if (response.success) {
         await AuthService.saveToken(response.token!);
@@ -52,7 +57,7 @@ void main() {
     });
 
     expect(loginResult, isTrue,
-        reason: 'Login ke server lokal harus berhasil. Pastikan `php artisan serve` berjalan.');
+        reason: 'Login akun uji ke API yang dikonfigurasi harus berhasil.');
 
     // 2. Tampilkan halaman + beri waktu nyata agar request riwayat
     //    notifikasi selesai (semuanya di dalam zone async nyata)
@@ -84,5 +89,7 @@ void main() {
       isTrue,
       reason: 'Halaman harus menampilkan daftar notifikasi atau keadaan kosong',
     );
-  }, timeout: const Timeout(Duration(seconds: 60)));
+  },
+      skip: email.isEmpty || password.isEmpty,
+      timeout: const Timeout(Duration(seconds: 60)));
 }

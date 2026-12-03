@@ -158,4 +158,34 @@ void main() {
               422,
             )));
   });
+  testWidgets('koneksi gagal tidak menyuruh pengguna menjalankan Laravel',
+      (tester) async {
+    await http.runWithClient(() async {
+      await tester.pumpWidget(app());
+      await enterCredentials(tester);
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              'Tidak dapat terhubung ke server DonGiv. Periksa koneksi internet dan coba lagi.'),
+          findsOneWidget);
+      expect(await AuthService.isLoggedIn(), isFalse);
+    }, () => MockClient((_) async => throw http.ClientException('offline')));
+  });
+
+  testWidgets('respons login tanpa token tidak membuat sesi', (tester) async {
+    await http.runWithClient(() async {
+      await tester.pumpWidget(app());
+      await enterCredentials(tester);
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              'Server DonGiv tidak mengirim sesi login yang valid. Coba lagi.'),
+          findsOneWidget);
+      expect(await AuthService.isLoggedIn(), isFalse);
+    },
+        () => MockClient(
+            (_) async => http.Response('{"success":true,"token":""}', 200)));
+  });
 }

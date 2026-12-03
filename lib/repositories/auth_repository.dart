@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config/api_config.dart';
 import '../models/auth.dart';
 import '../services/api_service.dart';
 import '../services/profile_service.dart';
@@ -83,56 +85,61 @@ class AuthRepository {
     }
   }
 
-  // Login user
+  // Login menggunakan akun Laravel melalui API DonGiv.
   static Future<AuthResponse> login({
     required String email,
     required String password,
   }) async {
+    const invalidResponse =
+        'Server DonGiv tidak mengirim sesi login yang valid. Coba lagi.';
     try {
-      // Gunakan endpoint yang tidak memiliki masalah middleware
-      final response = await ApiService.post('v1/login', {
+      final response = await ApiService.post(ApiEndpoints.login, {
         'email': email,
         'password': password,
       });
-
-      print('Login response status: ${response.statusCode}');
-
-      if (response.statusCode == 200) {
-        // Coba parsing langsung karena sekarang menggunakan endpoint yang benar
-        try {
-          final jsonData = json.decode(response.body);
-          final authResponse = AuthResponse.fromJson(jsonData);
-
-          // Simpan informasi pengguna ke local storage jika login berhasil
-          if (authResponse.success && authResponse.user != null) {
-            await ProfileService.saveUserProfile(authResponse.user!);
-          }
-
-          return authResponse;
-        } catch (jsonError) {
-          print('JSON parsing error: $jsonError');
-          throw Exception('Invalid JSON response format');
-        }
-      } else {
-        // Untuk error response juga parsing langsung
-        try {
-          final jsonData = json.decode(response.body);
-          return AuthResponse(
-            success: false,
-            message: jsonData['message'],
-            errors: jsonData['errors'] as Map<String, dynamic>?,
-          );
-        } catch (jsonError) {
-          print('JSON parsing error for error response: $jsonError');
-          throw Exception('Invalid JSON response format');
-        }
+      if (response.statusCode >= 500) {
+        return AuthResponse(
+          success: false,
+          message: 'Server DonGiv sedang bermasalah. Coba lagi nanti.',
+        );
       }
-    } catch (e) {
-      print('Error in login: $e');
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return AuthResponse(success: false, message: invalidResponse);
+      }
+      if (response.statusCode != 200) {
+        final message = decoded['message'];
+        final errors = decoded['errors'];
+        return AuthResponse(
+          success: false,
+          message: message is String ? message : null,
+          errors: errors is Map<String, dynamic> ? errors : null,
+        );
+      }
+      final result = AuthResponse.fromJson(decoded);
+      final user = result.user;
+      if (decoded['success'] == false ||
+          result.token?.trim().isNotEmpty != true ||
+          user == null) {
+        return AuthResponse(success: false, message: invalidResponse);
+      }
+      await ProfileService.saveUserProfile(user);
+      return result;
+    } on TimeoutException {
       return AuthResponse(
         success: false,
-        message: 'Error logging in: $e',
+        message: 'Server DonGiv tidak merespons tepat waktu. Coba lagi.',
       );
+    } on http.ClientException {
+      return AuthResponse(
+        success: false,
+        message: 'Tidak dapat terhubung ke server DonGiv. '
+            'Periksa koneksi internet dan coba lagi.',
+      );
+    } on FormatException {
+      return AuthResponse(success: false, message: invalidResponse);
+    } on TypeError {
+      return AuthResponse(success: false, message: invalidResponse);
     }
   }
 

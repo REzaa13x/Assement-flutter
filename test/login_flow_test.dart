@@ -1,7 +1,7 @@
-// Test alur login yang dipakai LoginPage, dijalankan terhadap server Laravel
-// lokal (php artisan serve di port 8000).
-//
-// Jalankan dengan: flutter test test/login_flow_test.dart
+// Tes integrasi opsional terhadap Laravel dengan akun uji khusus.
+// Atur DONGIV_TEST_EMAIL dan DONGIV_TEST_PASSWORD di environment proses,
+// bukan di source code, lalu jalankan flutter test test/login_flow_test.dart.
+// Override API_BASE_URL dengan --dart-define untuk server pengembangan.
 
 import 'dart:io';
 
@@ -15,9 +15,10 @@ import 'package:flutter_application_1/services/auth_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const String email = 'saski@gmail.com';
-  const String correctPassword = '12345678';
-  const String wrongPassword = 'password-salah-123';
+  final email = Platform.environment['DONGIV_TEST_EMAIL'] ?? '';
+  final correctPassword = Platform.environment['DONGIV_TEST_PASSWORD'] ?? '';
+  final skipLive = email.isEmpty || correctPassword.isEmpty;
+  const wrongPassword = 'invalid-test-password-not-a-real-credential';
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -38,7 +39,7 @@ void main() {
     expect(response.token, isNotEmpty);
     expect(response.user, isNotNull, reason: 'User tidak boleh null');
     expect(response.user!.email, email);
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  }, skip: skipLive, timeout: const Timeout(Duration(seconds: 45)));
 
   test('token tersimpan di AuthService dan dilaporkan sebagai login', () async {
     final AuthResponse response = await AuthRepository.login(
@@ -58,7 +59,7 @@ void main() {
     expect(stored, isNotNull, reason: 'getUserData tidak boleh null');
     expect(stored!['email'], email);
     expect(stored['name'], response.user!.name);
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  }, skip: skipLive, timeout: const Timeout(Duration(seconds: 45)));
 
   test('login dengan password salah gagal dengan pesan yang jelas', () async {
     final AuthResponse response = await AuthRepository.login(
@@ -69,7 +70,7 @@ void main() {
     expect(response.success, isFalse);
     expect(response.token, isNull);
     expect(response.message, isNotNull);
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  }, skip: skipLive, timeout: const Timeout(Duration(seconds: 45)));
 
   test('setelah logout, status login kembali false', () async {
     final AuthResponse response = await AuthRepository.login(
@@ -82,15 +83,15 @@ void main() {
     expect(await AuthService.isLoggedIn(), isTrue);
 
     final tokenBeforeLogout = await AuthService.getToken();
-    final loggedOut =
-        await AuthRepository.logout(token: tokenBeforeLogout);
+    final loggedOut = await AuthRepository.logout(token: tokenBeforeLogout);
     expect(loggedOut, isTrue, reason: 'Logout harus mengembalikan 200');
 
     expect(await AuthService.isLoggedIn(), isFalse);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey('user_profile'), isFalse);
-    final oldSession = await AuthRepository.getCurrentUser(token: tokenBeforeLogout);
+    final oldSession =
+        await AuthRepository.getCurrentUser(token: tokenBeforeLogout);
     expect(oldSession.success, isFalse,
         reason: 'Token lama harus ditolak server setelah logout');
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  }, skip: skipLive, timeout: const Timeout(Duration(seconds: 45)));
 }

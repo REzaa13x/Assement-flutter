@@ -30,11 +30,18 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("dongivRelease") {
+            storeFile = System.getenv("DONGIV_SIGNING_STORE")?.let { file(it) }
+            storePassword = System.getenv("DONGIV_SIGNING_PASSWORD")
+            keyAlias = "dongiv"
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("dongivRelease")
         }
     }
 }
